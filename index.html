@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Học liệu Tương tác: Bài 10 - Thực hành Đo tần số sóng âm</title>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vuedraggable@next/dist/vuedraggable.umd.min.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <script>
+        window.MathJax = {
+            tex: {
+                inlineMath: [['$', '$'], ['\\(', '\\)']],
+                displayMath: [['$$', '$$'], ['\\[', '\\]']]
+            },
+            startup: { typeset: false } 
+        };
+    </script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+    <style>
+        .animate-fade-in { animation: fadeIn 0.4s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        [v-cloak] { display: none; }
+        
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        .drop-zone { min-height: 100px; transition: all 0.3s ease; }
+        .ghost-card { opacity: 0.4; background: #cbd5e1; border: 2px dashed #64748b; }
+        
+        /* Hiệu ứng màn hình dao động kí */
+        .oscilloscope-bg { background-color: #020617; border-radius: 8px; position: relative; }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans text-slate-800 p-4 md:p-8 min-h-screen">
+
+    <div id="app" v-cloak class="max-w-6xl mx-auto bg-white rounded-xl shadow-xl overflow-hidden p-6 md:p-8 border border-slate-100">
+        
+        <h1 class="text-3xl font-extrabold text-center text-blue-700 mb-2 uppercase tracking-wide">
+            Bài 10: Thực hành Đo tần số sóng âm
+        </h1>
+        <p class="text-center text-gray-500 mb-8 font-medium">
+            Sơ đồ khối thiết bị & Kĩ năng đọc màn hình Dao động kí điện tử
+        </p>
+
+        <div class="flex flex-wrap border-b border-gray-200 mb-6 rounded-t-lg bg-gray-50 overflow-hidden shadow-sm">
+            <button v-for="tab in tabs" :key="tab.id" @click="changeTab(tab.id)"
+                :class="['flex-1 py-3 px-4 text-center font-bold text-sm md:text-base transition-colors duration-200 focus:outline-none', 
+                         activeTab === tab.id ? 'bg-blue-600 text-white shadow-md' : 'text-gray-600 hover:bg-blue-100 hover:text-blue-800']">
+                {{ tab.title }}
+            </button>
+        </div>
+
+        <div v-show="activeTab === 1" class="animate-fade-in space-y-6">
+            <div class="bg-blue-50 p-6 rounded-xl border border-blue-100 shadow-sm">
+                <h2 class="text-2xl font-bold text-blue-800 mb-4">Nhiệm vụ: Lắp ráp sơ đồ thiết bị thí nghiệm</h2>
+                <p class="mb-4 text-lg">Em hãy kéo các thẻ tên thiết bị và thả vào đúng ô tương ứng với trình tự thu nhận và xử lí tín hiệu sóng âm.</p>
+                
+                <div class="mb-8">
+                    <h3 class="font-semibold text-gray-700 mb-2 text-lg">Thiết bị (Kéo từ đây):</h3>
+                    <draggable :list="dragPool" group="blocks" item-key="id" class="flex flex-wrap gap-3 p-4 bg-white rounded-lg border-2 border-dashed border-blue-300 min-h-[80px]" ghost-class="ghost-card">
+                        <template #item="{element}">
+                            <div class="cursor-grab bg-blue-600 text-white font-semibold px-4 py-3 rounded-md shadow-md hover:bg-blue-700 transition w-full md:w-auto text-center border border-blue-800">
+                                {{ element.text }}
+                            </div>
+                        </template>
+                    </draggable>
+                </div>
+
+                <div class="flex flex-col md:flex-row items-center justify-between gap-2 md:gap-4 mb-8">
+                    <div class="w-full bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex-1 relative">
+                        <div class="bg-gray-100 p-2 text-center border-b border-gray-200">
+                            <span class="font-bold text-gray-700 text-sm">1. Nguồn phát tín hiệu</span>
+                        </div>
+                        <draggable :list="zone1" group="blocks" item-key="id" class="drop-zone p-3 bg-gray-50 flex items-center justify-center flex-col" ghost-class="ghost-card">
+                            <template #item="{element}">
+                                <div class="cursor-grab bg-blue-600 text-white font-semibold px-4 py-2 rounded-md shadow w-full text-center">{{ element.text }}</div>
+                            </template>
+                        </draggable>
+                    </div>
+
+                    <div class="text-gray-400 rotate-90 md:rotate-0"><svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg></div>
+
+                    <div class="w-full bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex-1 relative">
+                        <div class="bg-gray-100 p-2 text-center border-b border-gray-200">
+                            <span class="font-bold text-gray-700 text-sm">2. Thu & Chuyển đổi</span>
+                        </div>
+                        <draggable :list="zone2" group="blocks" item-key="id" class="drop-zone p-3 bg-gray-50 flex items-center justify-center flex-col" ghost-class="ghost-card">
+                            <template #item="{element}">
+                                <div class="cursor-grab bg-blue-600 text-white font-semibold px-4 py-2 rounded-md shadow w-full text-center">{{ element.text }}</div>
+                            </template>
+                        </draggable>
+                    </div>
+
+                    <div class="text-gray-400 rotate-90 md:rotate-0"><svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg></div>
+
+                    <div class="w-full bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex-1 relative">
+                        <div class="bg-gray-100 p-2 text-center border-b border-gray-200">
+                            <span class="font-bold text-gray-700 text-sm">3. Xử lí & Khuếch đại</span>
+                        </div>
+                        <draggable :list="zone3" group="blocks" item-key="id" class="drop-zone p-3 bg-gray-50 flex items-center justify-center flex-col" ghost-class="ghost-card">
+                            <template #item="{element}">
+                                <div class="cursor-grab bg-blue-600 text-white font-semibold px-4 py-2 rounded-md shadow w-full text-center">{{ element.text }}</div>
+                            </template>
+                        </draggable>
+                    </div>
+
+                    <div class="text-gray-400 rotate-90 md:rotate-0"><svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg></div>
+
+                    <div class="w-full bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex-1 relative">
+                        <div class="bg-gray-100 p-2 text-center border-b border-gray-200">
+                            <span class="font-bold text-gray-700 text-sm">4. Hiển thị tín hiệu</span>
+                        </div>
+                        <draggable :list="zone4" group="blocks" item-key="id" class="drop-zone p-3 bg-gray-50 flex items-center justify-center flex-col" ghost-class="ghost-card">
+                            <template #item="{element}">
+                                <div class="cursor-grab bg-blue-600 text-white font-semibold px-4 py-2 rounded-md shadow w-full text-center">{{ element.text }}</div>
+                            </template>
+                        </draggable>
+                    </div>
+                </div>
+
+                <div class="flex justify-center flex-col items-center gap-3">
+                    <button @click="checkDragDrop" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-8 rounded-full shadow-md transition-all text-lg">
+                        Kiểm tra kết quả
+                    </button>
+                    <p v-if="dragFeedback" :class="dragFeedbackClass" class="text-lg font-semibold px-4 py-2 rounded-md bg-white border shadow-sm max-w-2xl text-center">
+                        {{ dragFeedback }}
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div v-show="activeTab === 2" class="animate-fade-in space-y-6">
+            <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-100 shadow-sm">
+                <h2 class="text-2xl font-bold text-indigo-800 mb-6">Tóm tắt Nguyên lí Thí nghiệm</h2>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="space-y-4">
+                        <div class="bg-white p-5 rounded-lg shadow-sm border-l-4 border-indigo-500">
+                            <h3 class="font-bold text-lg text-indigo-700 mb-2">1. Nguyên lí hoạt động</h3>
+                            <ul class="list-disc pl-5 space-y-2 text-gray-700 text-[16px] leading-relaxed">
+                                <li>Sóng âm từ <strong>Âm thoa</strong> truyền qua không khí làm rung màng <strong>Micro</strong>.</li>
+                                <li>Micro có nhiệm vụ chuyển hoá dao động cơ học (áp suất âm thanh) thành <strong>tín hiệu điện xoay chiều</strong> có cùng chu kì/tần số.</li>
+                                <li>Tín hiệu điện được khuếch đại và đưa vào <strong>Dao động kí điện tử</strong> để vẽ thành đồ thị hình sin.</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="bg-white p-5 rounded-lg shadow-sm border-l-4 border-blue-500 overflow-x-auto">
+                            <h3 class="font-bold text-lg text-blue-700 mb-2">2. Công thức đo trên Dao động kí</h3>
+                            <p class="text-gray-700 mb-2">Trục hoành của màn hình là trục thời gian. Chu kì $T$ được tính bằng cách đếm số ô ngang ($n$) của một chu kì đồ thị:</p>
+                            <div class="bg-blue-50 p-3 rounded text-center border border-blue-100 mb-2">
+                                <span class="text-xl">$$T = n \cdot \text{SEC/DIV}$$</span>
+                            </div>
+                            <p class="text-gray-700 mb-2 text-sm italic">Trong đó: SEC/DIV là thang thời gian của 1 ô (thường có đơn vị là ms/div).</p>
+                            <p class="text-gray-700 mt-3">Từ chu kì, tính tần số của âm thoa:</p>
+                            <div class="bg-blue-50 p-3 rounded text-center border border-blue-100">
+                                <span class="text-xl">$$f = \frac{1}{T}$$</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <div class="mt-0 bg-red-50 p-5 rounded-lg border border-red-200 shadow-sm">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="bg-red-500 text-white p-2 rounded-full">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+                                </div>
+                                <h3 class="font-bold text-red-800 text-lg">Các Lỗi Thực Hành Dễ Nhầm</h3>
+                            </div>
+                            <ul class="space-y-3 text-gray-800 text-[16px] leading-relaxed">
+                                <li><strong>Lỗi đếm số ô:</strong> Các bạn thường đếm khoảng cách từ đỉnh này đến đáy liên tiếp. Đây mới chỉ là nửa chu kì ($T/2$). Phải đếm đến <strong>đỉnh cùng pha tiếp theo</strong>!</li>
+                                <li><strong>Lỗi quên đổi đơn vị:</strong> Nút vặn SEC/DIV thường được để ở đơn vị <strong>mili-giây (ms)</strong>. Khi áp dụng công thức $f = \frac{1}{T}$, bắt buộc phải đổi $T$ sang đơn vị <strong>giây (s)</strong> bằng cách nhân với $10^{-3}$.<br>
+                                <span class="text-red-600 font-semibold">Ví dụ sai:</span> $T = 2\text{ ms} \Rightarrow f = 1/2 = 0,5\text{ Hz}$ (Sai hoàn toàn!).</li>
+                                <li><strong>Lỗi nhìn nhầm núm vặn:</strong> Lấy nhầm thông số của núm vặn biên độ VOLT/DIV thay vì núm thời gian SEC/DIV.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div v-show="activeTab === 3" class="animate-fade-in">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-gray-50 p-6 rounded-xl border border-gray-200 shadow-sm lg:col-span-1 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-2xl font-bold text-gray-800 mb-6">Bảng Điều Khiển</h2>
+                        
+                        <div class="mb-8">
+                            <label class="block text-gray-700 font-semibold mb-3 text-lg">
+                                Tần số Âm thoa ($f$): <span class="text-blue-600 font-bold">{{ selectedFreq }} Hz</span>
+                            </label>
+                            <input type="range" v-model.number="selectedFreq" @input="updateOscilloscope" min="100" max="1000" step="10" class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                            <div class="flex justify-between text-xs text-gray-500 mt-2 font-medium">
+                                <span>100 Hz</span>
+                                <span>1000 Hz</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-8">
+                            <label class="block text-gray-700 font-semibold mb-3 text-lg">
+                                Thang đo (SEC/DIV): <span class="text-blue-600 font-bold">{{ secPerDiv.toFixed(1) }} ms</span>
+                            </label>
+                            <input type="range" v-model.number="secPerDiv" @input="updateOscilloscope" min="0.1" max="2.0" step="0.1" class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                            <div class="flex justify-between text-xs text-gray-500 mt-2 font-medium">
+                                <span>0.1 ms/div</span>
+                                <span>2.0 ms/div</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50 p-4 rounded-lg border border-blue-200 shadow-sm mt-4">
+                        <h3 class="font-bold text-blue-800 mb-2 border-b border-blue-200 pb-2">Phân tích Số liệu hiển thị:</h3>
+                        <p class="text-gray-800 mb-2">Chu kì thực tế: <span class="font-bold">{{ calculatedPeriodMs.toFixed(2) }} ms</span></p>
+                        <p class="text-gray-800">Số ô ngang cho 1 chu kì ($n$): <br>
+                           <span class="text-xl font-bold text-indigo-700">{{ (calculatedPeriodMs / secPerDiv).toFixed(1) }} ô</span>
+                        </p>
+                        <p class="text-sm text-gray-600 mt-2 italic">* Em hãy kéo thanh trượt, nhìn sang đồ thị bên phải và đếm thử xem khoảng cách 2 đỉnh có thay đổi đúng bằng {{ (calculatedPeriodMs / secPerDiv).toFixed(1) }} ô (div) không nhé!</p>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 bg-slate-800 p-4 md:p-6 rounded-xl border-4 border-gray-700 shadow-2xl flex flex-col items-center">
+                    <div class="w-full flex justify-between text-green-400 font-mono text-sm mb-2 px-2">
+                        <span>CH1 ~</span>
+                        <span>VOLTS/DIV: 1.0 V</span>
+                        <span>SEC/DIV: {{ secPerDiv.toFixed(1) }} ms</span>
+                    </div>
+                    
+                    <div class="w-full oscilloscope-bg border-2 border-green-900 overflow-hidden relative" style="height: 400px;">
+                        <canvas id="oscChart"></canvas>
+                    </div>
+                    
+                    <div class="mt-4 flex gap-4 w-full justify-center">
+                        <div class="h-6 w-6 rounded-full bg-red-600 border-2 border-gray-400 shadow-[0_0_10px_rgba(220,38,38,0.8)]"></div>
+                        <div class="h-6 w-6 rounded-full bg-gray-500 border-2 border-gray-400"></div>
+                        <div class="h-6 w-6 rounded-full bg-gray-500 border-2 border-gray-400"></div>
+                    </div>
+                    <p class="text-gray-400 text-xs mt-2 uppercase tracking-widest font-bold">Oscilloscope Simulator</p>
+                </div>
+            </div>
+        </div>
+
+        <div v-show="activeTab === 4" class="animate-fade-in space-y-6">
+            <div class="bg-purple-50 p-6 rounded-xl border border-purple-100 shadow-sm mb-4">
+                <h2 class="text-2xl font-bold text-purple-800">Trắc nghiệm củng cố (4 Câu)</h2>
+                <p class="text-gray-700 mt-1">Luyện tập kĩ năng xử lí số liệu thực hành và chọn đáp án đúng.</p>
+            </div>
+
+            <div v-for="(q, qIndex) in quiz" :key="qIndex" class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                <h3 class="font-bold text-lg text-gray-800 mb-4 leading-relaxed"><span class="text-blue-600">Câu {{ qIndex + 1 }}:</span> {{ q.text }}</h3>
+                <div class="space-y-3">
+                    <label v-for="(opt, oIndex) in q.options" :key="oIndex" 
+                           class="flex items-start p-4 rounded-lg border-2 cursor-pointer transition-all duration-200 hover:bg-gray-50"
+                           :class="[q.selectedAnswer === oIndex ? 'border-blue-500 bg-blue-50' : 'border-gray-100']">
+                        <input type="radio" :name="'q'+qIndex" :value="oIndex" v-model="q.selectedAnswer" @change="submitAnswer(qIndex)" class="mt-1 mr-3 w-4 h-4 text-blue-600 accent-blue-600">
+                        <span class="text-gray-800 text-[16px] leading-relaxed flex-1">{{ ['A', 'B', 'C', 'D'][oIndex] }}. {{ opt.text }}</span>
+                    </label>
+                </div>
+
+                <div v-if="q.isSubmitted" class="mt-5 p-4 rounded-lg border-l-4 animate-fade-in flex items-start gap-3"
+                     :class="q.options[q.selectedAnswer].isCorrect ? 'bg-green-50 border-green-500' : 'bg-red-50 border-red-500'">
+                    <div class="mt-1" :class="q.options[q.selectedAnswer].isCorrect ? 'text-green-600' : 'text-red-600'">
+                        <svg v-if="q.options[q.selectedAnswer].isCorrect" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        <svg v-else xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    </div>
+                    <div>
+                        <strong class="block mb-1 text-lg" :class="q.options[q.selectedAnswer].isCorrect ? 'text-green-800' : 'text-red-800'">
+                            {{ q.options[q.selectedAnswer].isCorrect ? 'Chính xác!' : 'Chưa chính xác!' }}
+                        </strong>
+                        <p class="text-gray-800 text-[16px] leading-relaxed">{{ q.options[q.selectedAnswer].feedback }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const app = Vue.createApp({
+            data() {
+                return {
+                    activeTab: 1,
+                    tabs: [
+                        { id: 1, title: '1. Sơ đồ khối (Kéo thả)' },
+                        { id: 2, title: '2. Nguyên lí & Công thức' },
+                        { id: 3, title: '3. Mô phỏng Dao động kí' },
+                        { id: 4, title: '4. Trắc nghiệm xử lí số liệu' }
+                    ],
+                    
+                    // Tab 1 Data
+                    dragPool: [
+                        { id: 'b', text: 'Micro cảm biến', correct: 'zone2' },
+                        { id: 'd', text: 'Dao động kí điện tử', correct: 'zone4' },
+                        { id: 'a', text: 'Âm thoa & Búa cao su', correct: 'zone1' },
+                        { id: 'c', text: 'Bộ khuếch đại', correct: 'zone3' }
+                    ],
+                    zone1: [],
+                    zone2: [],
+                    zone3: [],
+                    zone4: [],
+                    dragFeedback: '',
+                    dragFeedbackClass: '',
+
+                    // Tab 3 Data
+                    selectedFreq: 500,
+                    secPerDiv: 0.5,
+                    
+                    // LƯU Ý: Không khai báo biến lưu Chart.js tại đây để tránh Vue biến nó thành Proxy gây lỗi Update đồ thị.
+
+                    // Tab 4 Data
+                    quiz: [
+                        {
+                            text: "Trong sơ đồ thực hành đo tần số sóng âm, bộ phận nào đóng vai trò chuyển hóa tín hiệu sóng âm (dao động cơ) thành tín hiệu điện xoay chiều có cùng tần số?",
+                            selectedAnswer: null,
+                            isSubmitted: false,
+                            options: [
+                                { text: "Âm thoa.", isCorrect: false, feedback: "Lỗi thiết bị: Âm thoa là nguồn phát ra sóng âm dạng cơ học truyền trong không khí, không phải thiết bị chuyển đổi điện." },
+                                { text: "Micro cảm biến.", isCorrect: true, feedback: "Tuyệt vời! Micro có màng rung biến đổi trực tiếp áp suất âm thanh thành tín hiệu điện cùng tần số." },
+                                { text: "Bộ khuếch đại.", isCorrect: false, feedback: "Lỗi chức năng: Bộ khuếch đại chỉ làm tăng biên độ (độ lớn) của tín hiệu điện đã được tạo ra, không làm nhiệm vụ chuyển đổi cơ - điện." },
+                                { text: "Dao động kí.", isCorrect: false, feedback: "Lỗi thiết bị: Dao động kí chỉ nhận tín hiệu điện để hiển thị thành đồ thị trên màn hình chứ không tự chuyển đổi âm thanh thành điện." }
+                            ]
+                        },
+                        {
+                            text: "Quan sát màn hình dao động kí, một học sinh đếm được khoảng cách ngang giữa hai đỉnh đồ thị liên tiếp là 4 ô. Biết núm điều chỉnh thời gian đang đặt ở mức $0,5\\text{ ms/div}$. Chu kì của tín hiệu là:",
+                            selectedAnswer: null,
+                            isSubmitted: false,
+                            options: [
+                                { text: "$2\\text{ ms}$.", isCorrect: true, feedback: "Đúng! Khoảng cách 2 đỉnh liên tiếp là 1 chu kì. Ta tính được: $T = n \\cdot \\text{SEC/DIV} = 4 \\cdot 0,5\\text{ ms} = 2\\text{ ms}$." },
+                                { text: "$2\\text{ s}$.", isCorrect: false, feedback: "Lỗi đơn vị: Em tính đúng phép nhân nhưng sai đơn vị. Thang đo đang là mili-giây (ms), kết quả phải là $2\\text{ ms}$ chứ không phải $2\\text{ s}$." },
+                                { text: "$8\\text{ ms}$.", isCorrect: false, feedback: "Lỗi toán học: Chắc em đã lấy số ô chia cho thời gian mỗi ô ($4 / 0,5$). Công thức đúng là nhân chúng lại với nhau nhé." },
+                                { text: "$1\\text{ ms}$.", isCorrect: false, feedback: "Lỗi đọc đồ thị: Có thể em mới chỉ đếm khoảng cách từ một đỉnh đến một đáy (nửa chu kì). Chu kì phải đo giữa hai đỉnh liên tiếp." }
+                            ]
+                        },
+                        {
+                            text: "Từ kết quả của câu trên (chu kì $T = 2\\text{ ms}$), tần số của sóng âm này bằng bao nhiêu?",
+                            selectedAnswer: null,
+                            isSubmitted: false,
+                            options: [
+                                { text: "$0,5\\text{ Hz}$.", isCorrect: false, feedback: "Lỗi không đổi đơn vị: Em đã lấy $f = 1/2 = 0,5$. Chu kì đang ở mili-giây (ms), bắt buộc phải đổi ra giây (s) trước khi tính tần số." },
+                                { text: "$5\\text{ Hz}$.", isCorrect: false, feedback: "Lỗi luỹ thừa: Em đổi từ ms sang s bị sai số mũ." },
+                                { text: "$50\\text{ Hz}$.", isCorrect: false, feedback: "Lỗi luỹ thừa: Em đổi từ ms sang s bị sai số mũ $10^{-2}$ thay vì $10^{-3}$." },
+                                { text: "$500\\text{ Hz}$.", isCorrect: true, feedback: "Rất chính xác! Phải đổi $T = 2\\text{ ms} = 0,002\\text{ s}$. Tần số $f = 1 / 0,002 = 500\\text{ Hz}$." }
+                            ]
+                        },
+                        {
+                            text: "Học sinh đo tần số của một âm thoa có ghi thông số $440\\text{ Hz}$ nhưng kết quả tính toán từ dao động kí chỉ ra $432\\text{ Hz}$. Nguyên nhân nào sau đây KHÔNG THỂ là lí do gây ra sai số này?",
+                            selectedAnswer: null,
+                            isSubmitted: false,
+                            options: [
+                                { text: "Núm vặn thang thời gian của dao động kí chưa được chuẩn hóa.", isCorrect: false, feedback: "Lỗi phân tích: Đây hoàn toàn có thể là nguyên nhân thực tế nếu thiết bị cũ hoặc chưa can chuẩn (calibration)." },
+                                { text: "Đếm sai số ô trên màn hình do nét vẽ bị mờ.", isCorrect: false, feedback: "Lỗi phân tích: Đây là sai số đọc bằng mắt (sai số ngẫu nhiên) rất phổ biến trong thực hành." },
+                                { text: "Tần số của âm thoa bị thay đổi do nhiệt độ môi trường.", isCorrect: false, feedback: "Lỗi phân tích: Dao động riêng của thanh kim loại âm thoa có thể lệch nhẹ theo điều kiện nhiệt độ giãn nở." },
+                                { text: "Tốc độ truyền âm trong không khí thay đổi do nhiệt độ phòng.", isCorrect: true, feedback: "Đúng! Tần số của sóng âm do NGUỒN PHÁT quy định. Dù truyền trong không khí nóng hay lạnh, tốc độ và bước sóng thay đổi nhưng tần số luôn không đổi. Do đó, tốc độ truyền âm không thể là nguyên nhân làm sai lệch kết quả đo tần số." }
+                            ]
+                        }
+                    ]
+                };
+            },
+            computed: {
+                calculatedPeriodMs() {
+                    return 1000 / this.selectedFreq;
+                }
+            },
+            methods: {
+                changeTab(id) {
+                    this.activeTab = id;
+                    this.triggerMathJax();
+                    if (id === 3) {
+                        this.$nextTick(() => {
+                            if (!this.chartInstance) {
+                                this.initChart();
+                            } else {
+                                this.chartInstance.resize();
+                                this.updateOscilloscope();
+                            }
+                        });
+                    }
+                },
+                triggerMathJax() {
+                    this.$nextTick(() => {
+                        if (typeof MathJax !== 'undefined' && MathJax.typesetPromise) {
+                            MathJax.typesetPromise().catch((err) => console.log('MathJax Error:', err));
+                        }
+                    });
+                },
+                checkDragDrop() {
+                    let c1 = this.zone1.length === 1 && this.zone1[0].correct === 'zone1';
+                    let c2 = this.zone2.length === 1 && this.zone2[0].correct === 'zone2';
+                    let c3 = this.zone3.length === 1 && this.zone3[0].correct === 'zone3';
+                    let c4 = this.zone4.length === 1 && this.zone4[0].correct === 'zone4';
+                    let emptyPool = this.dragPool.length === 0;
+
+                    if (!emptyPool) {
+                        this.dragFeedback = "Hãy kéo thả đủ 4 thiết bị vào các khung sơ đồ trước khi kiểm tra.";
+                        this.dragFeedbackClass = "text-orange-600 border-orange-300";
+                    } else if (c1 && c2 && c3 && c4) {
+                        this.dragFeedback = "🎉 Xuất sắc! Em đã sắp xếp đúng trình tự sơ đồ khối thí nghiệm.";
+                        this.dragFeedbackClass = "text-green-600 border-green-400 bg-green-50";
+                    } else {
+                        this.dragFeedback = "❌ Sai trình tự. Gợi ý: Sóng phải được phát ra trước, sau đó thu bằng micro, khuếch đại lên rồi mới hiển thị đồ thị.";
+                        this.dragFeedbackClass = "text-red-600 border-red-400 bg-red-50";
+                    }
+                },
+                submitAnswer(qIndex) {
+                    this.quiz[qIndex].isSubmitted = true;
+                    this.triggerMathJax();
+                },
+
+                // Chart.js Oscilloscope Logic
+                generateWaveData() {
+                    const data = [];
+                    const maxDivs = 10; // Oscilloscope usually has 10 horizontal divisions
+                    const step = 0.05; // points per div for smoothness
+                    const A = 2; // Biên độ 2 vạch
+
+                    for (let x = 0; x <= maxDivs; x += step) {
+                        let t_s = (x * this.secPerDiv) / 1000;
+                        let y = A * Math.sin(2 * Math.PI * this.selectedFreq * t_s);
+                        data.push({ x: x, y: y });
+                    }
+                    return data;
+                },
+                initChart() {
+                    const ctx = document.getElementById('oscChart').getContext('2d');
+                    
+                    this.chartInstance = new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            datasets: [{
+                                label: 'Tín hiệu CH1',
+                                data: this.generateWaveData(),
+                                borderColor: '#22c55e', // Neon green
+                                borderWidth: 3,
+                                pointRadius: 0, 
+                                tension: 0.4, 
+                                shadowColor: '#22c55e', 
+                                shadowBlur: 10
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            animation: { duration: 0 }, // Cập nhật tức thời không có độ trễ
+                            layout: { padding: 0 },
+                            scales: {
+                                x: {
+                                    type: 'linear',
+                                    min: 0,
+                                    max: 10, // 10 divisions wide
+                                    title: { display: false },
+                                    ticks: { display: false, stepSize: 1 },
+                                    grid: {
+                                        color: 'rgba(34, 197, 94, 0.2)', // Lưới nhạt màu xanh
+                                        lineWidth: 1,
+                                        drawBorder: true
+                                    }
+                                },
+                                y: {
+                                    min: -4,
+                                    max: 4, // 8 divisions high
+                                    title: { display: false },
+                                    ticks: { display: false, stepSize: 1 },
+                                    grid: {
+                                        color: 'rgba(34, 197, 94, 0.2)',
+                                        lineWidth: 1,
+                                        drawBorder: true
+                                    }
+                                }
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { enabled: false }
+                            }
+                        }
+                    });
+                },
+                updateOscilloscope() {
+                    if (this.chartInstance) {
+                        this.chartInstance.data.datasets[0].data = this.generateWaveData();
+                        // Sử dụng 'none' để Chart.js vẽ lại ngay lập tức mà không giật
+                        this.chartInstance.update('none'); 
+                    }
+                }
+            },
+            mounted() {
+                // Khai báo biến cục bộ chứa Chart để tránh Vue proxy
+                this.chartInstance = null;
+                this.triggerMathJax();
+            }
+        });
+
+        app.component('draggable', window.vuedraggable);
+        app.mount('#app');
+    </script>
+</body>
+</html>
